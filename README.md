@@ -1,143 +1,144 @@
-# Hospital Patient Management System (Task 4)
+# Hospital Patient Management System
 
-Advanced Database course, Task 4. Oracle SQL and PL/SQL.
+A hospital database built in Oracle SQL and PL/SQL. Admissions, appointments, treatments, discharge and patient warnings all run through the database itself, so a rule that the hospital depends on cannot be skipped by the application on top of it.
+
+<kbd>Oracle Database 21c XE</kbd> <kbd>PL/SQL</kbd> <kbd>SQL Developer</kbd> <kbd>status: complete</kbd>
+
+Advanced Database course, Task 4.
+
+## Table of contents
+
+- [What this project does](#what-this-project-does)
+- [Architecture](#architecture)
+- [Repository structure](#repository-structure)
+- [How to run](#how-to-run)
+- [Expected results](#expected-results)
+- [Screenshots](#screenshots)
+- [Explain it](#explain-it)
+- [Notes](#notes)
 
 ## What this project does
 
-The project is a hospital database that runs patient admission, appointments, treatments,
-discharge, patient warnings and the operational reports the hospital needs. The hospital rules are
-enforced inside the database itself, by triggers, procedures, functions and transactions, so a
-wrong admission, a double booking or a duplicated warning cannot be saved even if the application
-forgets to check it. Every admission, discharge and status change is written to an audit trail, and
-a database level trigger logs the creation of database users and role grants.
+The hospital needs five things from its data: admit a patient into a room of the type they asked for, book an appointment in a slot the doctor actually works, price the treatment, discharge the patient and give the room back, and keep a record of patients who break the rules. Each of those is enforced by a trigger, a procedure or a function, and every change that matters is written to `audit_trail`.
 
-## Environment
+Feature numbers below are the ones on the task sheet. The script does not run them in that order: it follows the delivery notes, so feature 5 (section 6) comes before feature 3 (section 7). The last column gives the step header and the line it starts on in `sql/hospital_task4.sql`.
 
-| Item | Value |
+| # | Feature | Object | Where it runs |
+|---|---|---|---|
+| 1 | User management and DDL audit | `log_user_ddl` (trigger) | `s4-2`, line 288 |
+| 2 | Admission validation | `validate_room_availability` (trigger) | `s5-1`, line 344 |
+| 3 | Appointment scheduling | `schedule_appointment` (procedure) | `s7-1`, line 459 |
+| 4 | Treatment cost | `calculate_treatment_cost` (function) | `s8-1`, line 534 |
+| 5 | Room assignment and trigger order | `assign_room_on_admission` (trigger) | `s6-1`, line 392 |
+| 6 | Discharge processing | `discharge_patient` (procedure) | `s9-1`, line 594 |
+| 7 | Hospital performance report | anonymous block | `s10-1`, line 681 |
+| 8 | Multiple appointment cancellation | anonymous block | `s11-1`, line 747 |
+| 9 | Patient warnings | `issue_patient_warnings` (procedure) | `s12-1`, line 829 |
+| 10 | Doctor patient count and bill status | `get_doctor_patient_count` (function), `update_patient_status_by_bill` (procedure) | `s13-1`, line 948 |
+| 11 | Blocker and waiting sessions (bonus) | two sessions, `v$session` | `s14-2`, line 1023 |
+
+What the database holds: 7 tables, 6 foreign keys, 3 triggers, 4 procedures and 2 functions, all owned by `USER1`.
+
+## Architecture
+
+![Entity relationship diagram](docs/erd.png)
+
+Seven tables. `rooms` and `patients` are the core, `doctors` feeds appointments and treatments, `appointments` and `treatments` are the two many-side tables, `warnings` records what a patient did wrong, and `audit_trail` is the log. Six foreign keys point at `rooms`, `patients` and `doctors`. `audit_trail` deliberately has none: it has to keep describing rows that may later be deleted, so it stores readable text and nothing that can break when the data changes.
+
+Two rules live in the design rather than in code: `rooms.availability` is a count of free beds, not a yes or no flag, and `patients` keeps both `room_type` (what the patient asked for) and `room_id` (what the trigger assigned).
+
+## Repository structure
+
+| Path | What it is |
 |---|---|
-| Database | Oracle Database 21c Express Edition (21.3.0.0.0) |
-| Client | Oracle SQL Developer |
-| Pluggable database | XEPDB1 (host localhost, port 1521) |
-| Schema owner | USER1 (all tables, triggers, procedures and functions) |
-| Supporting users | MANAGER (creates USER1 and USER2), USER2 (seed rows and the bonus session), SYS (instance and the first grants) |
-
-The passwords in the script are lab passwords: Manager123, User1_123, User2_123. Change them if the
-database is reachable from anywhere but your own machine.
+| `sql/hospital_task4.sql` | the whole project in one script, 1219 lines, run from top to bottom |
+| `docs/report.pdf` | the report, 13 pages, 15 sections: environment, design, the ten features, the bonus and the conclusion |
+| `docs/erd.png` | the entity relationship diagram, exported from SQL Developer Data Modeler |
+| `docs/screenshot-checklist.md` | the 19 screenshots, the step that produces each one and what has to be visible |
+| `docs/screenshot-checklist.pdf` | the same checklist as a one page sheet |
+| `screenshots/` | the 19 screenshots used in the report, named `01-environment.png` to `19-feature10.png` |
+| `screenshots/extra/` | 22 other screenshots taken during the work, including the attempts that failed |
+| `README.md` | this file |
 
 ## How to run
 
-The whole project is one script: `sql/hospital_task4.sql`. Run it from top to bottom. Every step
-starts with a header that says which user has to be connected:
+The whole project is one script: `sql/hospital_task4.sql`. Run it from top to bottom. Every step starts with a header that says which user has to be connected:
 
-```
+```sql
 -- --- s4-2  [run as USER1]
 ```
 
-1. Connect as **SYS** (role SYSDBA, service XEPDB1) and run the steps marked `[run as SYS]` in
-   sections 0 and 1. This checks the instance and creates MANAGER.
-2. Connect as **MANAGER** and run the `[run as MANAGER]` steps in section 1. This creates USER1 and
-   USER2 and gives USER1 its privileges.
-3. Connect as **USER1** and run section 2. This creates the seven tables and the grants to USER2.
-4. In section 3, run the first two steps as **USER2** (they write `user1.rooms` and `user1.patients`,
-   because USER2 does not own the tables), then the rest of section 3 as **USER1**.
-5. Connect as **USER1** and run sections 4 to 14 in order. Two exceptions: step s4-3 runs as **SYS**
-   (it creates a role and a test user so the DDL trigger has something to log), and the second
-   session in section 14 runs as **USER2** (the blocking demonstration).
+1. **SYS**, role `SYSDBA`, service `XEPDB1` on `localhost:1521`. Run the `[run as SYS]` steps of sections 0 and 1. Section 0 checks the instance and the container, section 1 creates `MANAGER`.
+2. **MANAGER**. Run `s1-2` and `s1-3`. They create `USER1` and `USER2` and give `USER1` the privileges it needs.
+3. **SYS** again for `s1-4`, which lists the three users and their status.
+4. **USER1**. Run section 2: the seven tables, the constraints and the grants to `USER2`.
+5. **USER2**. Run `s3-1` and `s3-2` only. They fill `rooms` and `patients`, and because `USER2` does not own those tables the names are written as `user1.rooms` and `user1.patients`.
+6. **USER1**. Run the rest of section 3, then sections 4 to 14 in order. Two exceptions: `s4-3` runs as **SYS** (it creates a role and a test user so the DDL trigger has something to log), and `s14-3` runs as **USER2** in a second worksheet.
+7. Section 15 is the delivery notes. It documents the run, the folder, the README and the checklist; there is nothing to execute there.
 
-Before you start, turn on DBMS Output in SQL Developer (View, DBMS Output, then the green plus on
-the DBMS Output tab) or the report of section 10 will print nothing.
+Before you start, turn on DBMS Output in SQL Developer: View, DBMS Output, then the green plus on the DBMS Output tab. Without it the report in section 10 prints nothing.
 
-| Section | What it does | Main user |
-|---|---|---|
-| 0 | environment check (instance, container, NLS date format) | SYS |
-| 1 | MANAGER, USER1, USER2 and their privileges | SYS, MANAGER |
-| 2 | the seven tables and the grants to USER2 | USER1 |
-| 3 | seed data: 5 rooms, 5 patients, 3 doctors, 6 appointments, 6 treatments | USER2, USER1 |
-| 4 | Feature 1: database level DDL trigger | USER1, SYS |
-| 5 | Feature 2: admission validation trigger | USER1 |
-| 6 | Feature 5: room assignment trigger and trigger order | USER1 |
-| 7 | Feature 3: appointment scheduling procedure | USER1 |
-| 8 | Feature 4: treatment cost function | USER1 |
-| 9 | Feature 6: discharge procedure | USER1 |
-| 10 | Feature 7: performance report | USER1 |
-| 11 | Feature 8: multi appointment cancellation | USER1 |
-| 12 | Feature 9: warnings and Flagged status | USER1 |
-| 13 | Feature 10: doctor patient count and bill status | USER1 |
-| 14 | Bonus: blocker and waiting sessions | USER1, USER2 |
+## Expected results
 
-## Features
-
-| # | Feature | Object | Section |
-|---|---------|--------|---------|
-| 1 | User management and DDL trigger | log_user_ddl | 1, 4 |
-| 2 | Patient admission validation | validate_room_availability | 5 |
-| 3 | Appointment scheduling | schedule_appointment | 7 |
-| 4 | Treatment cost calculation | calculate_treatment_cost | 8 |
-| 5 | Room assignment tracking | assign_room_on_admission | 6 |
-| 6 | Discharge processing | discharge_patient | 9 |
-| 7 | Hospital performance report | anonymous block | 10 |
-| 8 | Multi appointment cancellation | anonymous block | 11 |
-| 9 | Patient warnings and status update | issue_patient_warnings | 12 |
-| 10 | Doctor patient count and bill status | get_doctor_patient_count, update_patient_status_by_bill | 13 |
-| 11 | Blocker and waiting sessions (bonus) | two sessions, v$session | 14 |
-
-## Folder structure
-
-```
-advanced-db-task4/
-  README.md
-  sql/
-    hospital_task4.sql          the complete script, run from top to bottom
-  screenshots/
-    01-environment.png ... 19-feature10.png    the 19 screenshots used in the report
-    extra/                                    other screenshots taken during the work
-  docs/
-    report.pdf                  the project report (15 sections, one per feature)
-    erd.png                     entity relationship diagram
-    screenshot-checklist.md     the 19 screenshots: what to run and what must be visible
-    screenshot-checklist.pdf    the same checklist as a printable page
-```
+| Step | What you should see |
+|---|---|
+| `s0-2` | instance status `OPEN`, container `XEPDB1`, Oracle 21c banner |
+| `s1-4` | `MANAGER`, `USER1` and `USER2` with `account_status` `OPEN` |
+| `s2-7` | seven tables in `user_tables`, and the columns of `patients` |
+| `s3-6` | 5 rooms, 5 patients, 3 doctors, 6 appointments, 6 treatments |
+| `s4-4` | two rows in `audit_trail`: `CREATE USER` and `GRANT` |
+| `s5-2` | a Single admission accepted, then rolled back |
+| `s5-3` | `ORA-20001` for the ICU admission, patient 98 not created, room 301 still at 0 |
+| `s6-2` | patient 6 placed in room 101, status `Admitted`, date filled by the trigger |
+| `s6-4` | the ICU attempt fails on a full room type |
+| `s7-3` | appointment 7 `Scheduled`, and `MON 10:00` gone from doctor 1's hours |
+| `s7-4` | `ORA-20012` for a slot the doctor does not have, and 2 Scheduled appointments for doctor 1 |
+| `s8-2` | total 2400 in DBMS Output, and `patients.total_bill` at 2400 |
+| `s9-2` | room 301 availability back to 1, patient 4 `Discharged`, a `DISCHARGE` row in the log |
+| `s10-1` | 6 admissions, 2 discharges, an average stay of 4.5 days, and the three doctors at 2, 2 and 1 treatments |
+| `s11-1` | appointments 4 and 5 `Canceled`, one commit message |
+| `s11-3` | `ORA-20030`, and appointments 1 and 3 still `Completed` |
+| `s12-2` | three warnings for patient 2, status `Flagged` |
+| `s12-3` | the same three warnings after a second run, 0 duplicate groups |
+| `s13-3` | counts 2, 2 and 1, and `High-Value` on patients 1, 3 and 5 while patient 2 stays `Flagged` |
+| `s14-2` to `s14-6` | `USER2` waiting with `blocking_session` pointing at `USER1`, the update finishing after the commit, room 201 left at 0 |
 
 ## Screenshots
 
-`screenshots/` holds the 19 screenshots, named as they are used in the report:
+All 19 are in `screenshots/`. Each one is named after the step it proves.
 
-| File | Shows |
+| File | What it proves |
 |---|---|
-| 01-environment.png | v$instance status OPEN, container XEPDB1, Oracle 21c banner |
-| 02-users.png | dba_users: MANAGER, USER1, USER2 |
-| 03-tables.png | user_tables: the seven tables, and DESC patients |
-| 04-seed-data.png | row counts after the seed data: 5 rooms, 5 patients, 3 doctors, 6 appointments, 6 treatments |
-| 05-ddl-trigger.png | audit_trail rows for CREATE USER and GRANT |
-| 06-validation-pass.png | a Single admission accepted by the validation trigger |
-| 07-validation-fail.png | ORA-20001 for an ICU admission and the count that stays 0 |
-| 08-admission.png | patient 6 admitted with room 101, status and date filled by the trigger |
-| 09-room-availability.png | room 101 availability at 0 and the ADMISSION row in audit_trail |
-| 10-appointment-ok.png | the new Scheduled appointment and the doctor's hours after the booking |
-| 11-appointment-fail.png | ORA-20012 for a slot the doctor does not have |
-| 12-treatment-cost.png | the function output and patients.total_bill |
-| 13-discharge.png | patient 4 discharged, room 301 availability back to 1, DISCHARGE row |
-| 14-report.png | the DBMS Output performance report |
-| 15-cancel-ok.png | appointments 4 and 5 Canceled |
-| 16-cancel-rollback.png | the rollback message and appointments 1 and 3 unchanged |
-| 17-warnings.png | three warnings for patient 2 and the Flagged status |
-| 18-no-duplicates.png | the same warning count after a second run, duplicate_groups 0 |
-| 19-feature10.png | doctor patient counts and the High-Value statuses |
+| `01-environment.png` | the instance is open, the container is `XEPDB1`, Oracle 21c |
+| `02-users.png` | `MANAGER`, `USER1` and `USER2` exist and are open |
+| `03-tables.png` | the seven tables and the shape of `patients` |
+| `04-seed-data.png` | the seed counts: 5 rooms, 5 patients, 3 doctors, 6 appointments, 6 treatments |
+| `05-ddl-trigger.png` | the DDL trigger logged `CREATE USER` and `GRANT` with readable text |
+| `06-validation-pass.png` | a valid admission goes through |
+| `07-validation-fail.png` | `ORA-20001`, and the rejected row is really gone |
+| `08-admission.png` | the trigger assigned the room, the status and the date |
+| `09-room-availability.png` | the bed count dropped and the admission was logged |
+| `10-appointment-ok.png` | the booking saved and the slot removed from the doctor's hours |
+| `11-appointment-fail.png` | `ORA-20012` for a slot that is not available |
+| `12-treatment-cost.png` | the function total and the updated bill |
+| `13-discharge.png` | the room came back, the patient is discharged, the log row exists |
+| `14-report.png` | the whole performance report from DBMS Output |
+| `15-cancel-ok.png` | two appointments cancelled in one transaction |
+| `16-cancel-rollback.png` | the rollback kept the earlier appointments untouched |
+| `17-warnings.png` | three warnings written and the patient flagged |
+| `18-no-duplicates.png` | running the warnings step twice adds nothing |
+| `19-feature10.png` | the doctor counts and the priority rule on the patient status |
 
-The other screenshots taken during the work, including a few duplicates and the failed attempts,
-are in `screenshots/extra/`.
+`docs/screenshot-checklist.md` gives the exact step and the exact things that must be visible in each of them.
 
-## Documentation
+## Explain it
 
-- `docs/report.pdf`: the report, 15 sections. Section 1 is the introduction, section 2 the
-  environment, section 3 the database design and the ERD, sections 4 to 13 are the features in the
-  order the script creates them, section 14 is the bonus and section 15 is the conclusion.
-- `docs/erd.png`: the seven tables, their columns, keys and the six foreign keys, exported from
-  SQL Developer Data Modeler.
-  `audit_trail` has no relationships, it is a log table.
-- `docs/screenshot-checklist.md`: the 19 screenshots, the step to run for each one and what must be
-  visible in the image.
+[task4-explain.vercel.app](https://task4-explain.vercel.app) walks through the project from zero: 12 short videos that go through the code line by line, in the same order as the step headers in the script.
 
-## Team
+## Notes
 
-- Nader Mostafa (team leader)
+- Turn on DBMS Output before section 10, otherwise the report prints nothing.
+- The bonus needs two worksheets open at the same time: A as `USER1`, B as `USER2`. The update in B has to name the table as `user1.rooms`; writing `rooms` gives `ORA-00904`.
+- `USER2` never owns a table. Every statement in a `[run as USER2]` step names `user1.` in front of the table.
+- The passwords in the script are lab passwords. Change them if the database is reachable from anywhere except your own machine.
+- The line numbers in the feature table refer to `sql/hospital_task4.sql` as it is in this repository. Every step header (`-- --- sN-M`) is an anchor: the videos highlight lines by number, so keep the lines where they are when you edit the script.

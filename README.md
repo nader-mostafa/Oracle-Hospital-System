@@ -1,27 +1,38 @@
-# Hospital Patient Management System
+<div align="center">
 
-A hospital database built in Oracle SQL and PL/SQL. Admissions, appointments, treatments, discharge and patient warnings all run through the database itself, so a rule that the hospital depends on cannot be skipped by the application on top of it.
+# 🏥 Hospital Patient Management System
 
-<kbd>Oracle Database 21c XE</kbd> <kbd>PL/SQL</kbd> <kbd>SQL Developer</kbd> <kbd>status: complete</kbd>
+**A hospital database built in Oracle SQL and PL/SQL, where admissions, appointments, treatments, discharge and patient warnings all run through the database itself, so a rule the hospital depends on cannot be skipped by the application on top of it.**
 
-Advanced Database course, Task 4.
+<img alt="Oracle Database 21c XE" src="https://img.shields.io/badge/Oracle_Database-21c_XE-F80000?style=for-the-badge&logo=oracle&logoColor=white"> <img alt="PL/SQL" src="https://img.shields.io/badge/Language-PL%2FSQL-C74634?style=for-the-badge&logo=oracle&logoColor=white"> <img alt="SQL Developer" src="https://img.shields.io/badge/IDE-SQL_Developer-2E7D32?style=for-the-badge"> <img alt="Container XEPDB1" src="https://img.shields.io/badge/Container-XEPDB1-1F6FEB?style=for-the-badge"> <img alt="Schema USER1" src="https://img.shields.io/badge/Schema-USER1-6E40C9?style=for-the-badge">
 
-## Table of contents
+<img alt="features 11 of 11" src="https://img.shields.io/badge/features-11_of_11-brightgreen?style=flat-square"> <img alt="bonus done" src="https://img.shields.io/badge/bonus-done-brightgreen?style=flat-square"> <img alt="report 13 pages" src="https://img.shields.io/badge/report-13_pages-blue?style=flat-square"> <img alt="screenshots 19 of 19" src="https://img.shields.io/badge/screenshots-19_of_19-blue?style=flat-square"> <img alt="explainer 12 videos" src="https://img.shields.io/badge/explainer-12_videos-8957e5?style=flat-square"> <img alt="status complete" src="https://img.shields.io/badge/status-complete-brightgreen?style=flat-square">
 
-- [What this project does](#what-this-project-does)
-- [Architecture](#architecture)
-- [Repository structure](#repository-structure)
-- [How to run](#how-to-run)
-- [Expected results](#expected-results)
-- [Screenshots](#screenshots)
-- [Explain it](#explain-it)
-- [Notes](#notes)
+**Advanced Database course, Task 4**
 
-## What this project does
+</div>
 
-The hospital needs five things from its data: admit a patient into a room of the type they asked for, book an appointment in a slot the doctor actually works, price the treatment, discharge the patient and give the room back, and keep a record of patients who break the rules. Each of those is enforced by a trigger, a procedure or a function, and every change that matters is written to `audit_trail`.
+---
 
-Feature numbers below are the ones on the task sheet. The script does not run them in that order: it follows the delivery notes, so feature 5 (section 6) comes before feature 3 (section 7). The last column gives the step header and the line it starts on in `sql/hospital_task4.sql`.
+## 📋 Table of contents
+
+- [What this project does](#-what-this-project-does)
+- [Architecture](#-architecture)
+- [Repository structure](#-repository-structure)
+- [How to run](#-how-to-run)
+- [Expected results](#-expected-results)
+- [Screenshots](#-screenshots)
+- [Status](#-status)
+- [Explain it](#-explain-it)
+- [Notes](#-notes)
+
+---
+
+## 🎯 What this project does
+
+The hospital needs **five things** from its data: admit a patient into a room of the type they asked for, book an appointment in a slot the doctor actually works, price the treatment, discharge the patient and give the room back, and keep a record of patients who break the rules. Each of those is enforced by a **trigger, a procedure or a function**, and every change that matters is written to `audit_trail`.
+
+Feature numbers below are the ones on the task sheet. The script does not run them in that order: it follows the delivery notes, so **feature 5 (section 6) comes before feature 3 (section 7)**. The last column gives the step header and the line it starts on in `sql/hospital_task4.sql`.
 
 | # | Feature | Object | Where it runs |
 |---|---|---|---|
@@ -37,17 +48,52 @@ Feature numbers below are the ones on the task sheet. The script does not run th
 | 10 | Doctor patient count and bill status | `get_doctor_patient_count` (function), `update_patient_status_by_bill` (procedure) | `s13-1`, line 948 |
 | 11 | Blocker and waiting sessions (bonus) | two sessions, `v$session` | `s14-2`, line 1023 |
 
-What the database holds: 7 tables, 6 foreign keys, 3 triggers, 4 procedures and 2 functions, all owned by `USER1`.
+What the database holds: **7 tables, 6 foreign keys, 3 triggers, 4 procedures and 2 functions**, all owned by `USER1`.
 
-## Architecture
+---
+
+## 🧱 Architecture
 
 ![Entity relationship diagram](docs/erd.png)
 
-Seven tables. `rooms` and `patients` are the core, `doctors` feeds appointments and treatments, `appointments` and `treatments` are the two many-side tables, `warnings` records what a patient did wrong, and `audit_trail` is the log. Six foreign keys point at `rooms`, `patients` and `doctors`. `audit_trail` deliberately has none: it has to keep describing rows that may later be deleted, so it stores readable text and nothing that can break when the data changes.
+Seven tables. `rooms` and `patients` are the **core**, `doctors` feeds appointments and treatments, `appointments` and `treatments` are the **two many-side tables**, `warnings` records what a patient did wrong, and `audit_trail` is the **log**.
+
+| Table | What it is there for |
+|---|---|
+| `rooms` | one of the two core tables |
+| `patients` | the other core table |
+| `doctors` | feeds appointments and treatments |
+| `appointments` | one of the two many-side tables |
+| `treatments` | the other many-side table |
+| `warnings` | records what a patient did wrong |
+| `audit_trail` | the log |
+
+**Six foreign keys** point at `rooms`, `patients` and `doctors`. `audit_trail` deliberately has none: it has to keep describing rows that may later be deleted, so it stores readable text and nothing that can break when the data changes.
 
 Two rules live in the design rather than in code: `rooms.availability` is a count of free beds, not a yes or no flag, and `patients` keeps both `room_type` (what the patient asked for) and `room_id` (what the trigger assigned).
 
-## Repository structure
+---
+
+## 📁 Repository structure
+
+```text
+Oracle-Hospital-System/
+├── README.md                       this file
+├── sql/
+│   └── hospital_task4.sql          the whole project in one script, 1219 lines
+├── docs/
+│   ├── report.pdf                  the report, 13 pages, 15 sections
+│   ├── erd.png                     the entity relationship diagram
+│   ├── screenshot-checklist.md     the 19 screenshots and what each one must show
+│   └── screenshot-checklist.pdf    the same checklist as a one page sheet
+└── screenshots/
+    ├── 01-environment.png
+    ├── ...
+    ├── 19-feature10.png            the 19 screenshots used in the report
+    └── extra/                      22 other screenshots, including the failed attempts
+```
+
+The same list, with what each part is for:
 
 | Path | What it is |
 |---|---|
@@ -60,9 +106,11 @@ Two rules live in the design rather than in code: `rooms.availability` is a coun
 | `screenshots/extra/` | 22 other screenshots taken during the work, including the attempts that failed |
 | `README.md` | this file |
 
-## How to run
+---
 
-The whole project is one script: `sql/hospital_task4.sql`. Run it from top to bottom. Every step starts with a header that says which user has to be connected:
+## 🚀 How to run
+
+The whole project is **one script**: `sql/hospital_task4.sql`. Run it from top to bottom. Every step starts with a header that says which user has to be connected:
 
 ```sql
 -- --- s4-2  [run as USER1]
@@ -76,9 +124,11 @@ The whole project is one script: `sql/hospital_task4.sql`. Run it from top to bo
 6. **USER1**. Run the rest of section 3, then sections 4 to 14 in order. Two exceptions: `s4-3` runs as **SYS** (it creates a role and a test user so the DDL trigger has something to log), and `s14-3` runs as **USER2** in a second worksheet.
 7. Section 15 is the delivery notes. It documents the run, the folder, the README and the checklist; there is nothing to execute there.
 
-Before you start, turn on DBMS Output in SQL Developer: View, DBMS Output, then the green plus on the DBMS Output tab. Without it the report in section 10 prints nothing.
+Before you start, turn on **DBMS Output** in SQL Developer: View, DBMS Output, then the green plus on the DBMS Output tab. Without it the report in section 10 prints nothing.
 
-## Expected results
+---
+
+## ✅ Expected results
 
 | Step | What you should see |
 |---|---|
@@ -103,9 +153,45 @@ Before you start, turn on DBMS Output in SQL Developer: View, DBMS Output, then 
 | `s13-3` | counts 2, 2 and 1, and `High-Value` on patients 1, 3 and 5 while patient 2 stays `Flagged` |
 | `s14-2` to `s14-6` | `USER2` waiting with `blocking_session` pointing at `USER1`, the update finishing after the commit, room 201 left at 0 |
 
-## Screenshots
+---
+
+## 📸 Screenshots
 
 All 19 are in `screenshots/`. Each one is named after the step it proves.
+
+<p align="center">
+  <img src="screenshots/01-environment.png" alt="01 environment" height="150">
+  <img src="screenshots/02-users.png" alt="02 users" height="150">
+  <img src="screenshots/03-tables.png" alt="03 tables" height="150">
+  <img src="screenshots/04-seed-data.png" alt="04 seed data" height="150">
+</p>
+
+<p align="center">
+  <img src="screenshots/05-ddl-trigger.png" alt="05 ddl trigger" height="150">
+  <img src="screenshots/06-validation-pass.png" alt="06 validation pass" height="150">
+  <img src="screenshots/07-validation-fail.png" alt="07 validation fail" height="150">
+  <img src="screenshots/08-admission.png" alt="08 admission" height="150">
+</p>
+
+<p align="center">
+  <img src="screenshots/09-room-availability.png" alt="09 room availability" height="150">
+  <img src="screenshots/10-appointment-ok.png" alt="10 appointment ok" height="150">
+  <img src="screenshots/11-appointment-fail.png" alt="11 appointment fail" height="150">
+  <img src="screenshots/12-treatment-cost.png" alt="12 treatment cost" height="150">
+</p>
+
+<p align="center">
+  <img src="screenshots/13-discharge.png" alt="13 discharge" height="150">
+  <img src="screenshots/14-report.png" alt="14 report" height="150">
+  <img src="screenshots/15-cancel-ok.png" alt="15 cancel ok" height="150">
+  <img src="screenshots/16-cancel-rollback.png" alt="16 cancel rollback" height="150">
+</p>
+
+<p align="center">
+  <img src="screenshots/17-warnings.png" alt="17 warnings" height="150">
+  <img src="screenshots/18-no-duplicates.png" alt="18 no duplicates" height="150">
+  <img src="screenshots/19-feature10.png" alt="19 feature10" height="150">
+</p>
 
 | File | What it proves |
 |---|---|
@@ -131,11 +217,26 @@ All 19 are in `screenshots/`. Each one is named after the step it proves.
 
 `docs/screenshot-checklist.md` gives the exact step and the exact things that must be visible in each of them.
 
-## Explain it
+---
 
-[task4-explain.vercel.app](https://task4-explain.vercel.app) walks through the project from zero: 12 short videos that go through the code line by line, in the same order as the step headers in the script.
+## 📊 Status
 
-## Notes
+| Part | Where it stands |
+|---|---|
+| The 11 features from the task sheet | all done, including the bonus |
+| Report | 13 pages, 15 sections |
+| Screenshots | 19 of 19, plus 22 extra |
+| Explainer site | 12 videos, published at [task4-explain.vercel.app](https://task4-explain.vercel.app) |
+
+---
+
+## 🎥 Explain it
+
+[task4-explain.vercel.app](https://task4-explain.vercel.app) walks through the project from zero: **12 short videos** that go through the code line by line, in the same order as the step headers in the script.
+
+---
+
+## 📝 Notes
 
 - Turn on DBMS Output before section 10, otherwise the report prints nothing.
 - The bonus needs two worksheets open at the same time: A as `USER1`, B as `USER2`. The update in B has to name the table as `user1.rooms`; writing `rooms` gives `ORA-00904`.
